@@ -1,0 +1,90 @@
+{
+  "contractAddress": "0xcd5b6a4e9d231e644bf792ff1164d24ab5ef211e",
+  "network": "ARC-TESTNET",
+  "deployerWalletId": "3c2464b2-8369-52e2-a782-800bbeca5396",
+  "contract_code_path": "/home/user/app/contracts/ArcProgress.sol",
+  "contract_compiled_code_path": "/home/user/app/contracts/out/ArcProgress.sol/ArcProgress.json",
+  "contract_network_and_links": {
+    "Arc Testnet": "https://explorer.testnet.arc.io/address/0xcd5b6a4e9d231e644bf792ff1164d24ab5ef211e"
+  },
+  "contract_deployments": [
+    {
+      "chain": "Arc Testnet",
+      "address": "0xcd5b6a4e9d231e644bf792ff1164d24ab5ef211e",
+      "explorerUrl": "https://explorer.testnet.arc.io/address/0xcd5b6a4e9d231e644bf792ff1164d24ab5ef211e",
+      "txHash": "0x6b12f78cf60900fd1f7ef60a68ab36ab734bf67e5f5fcbd31cde55c4bab2175a",
+      "deployedAt": "2026-12-30T08:36:20.515Z"
+    }
+  ],
+  "abi": [
+    {
+      "type": "function",
+      "name": "isHubUnlocked",
+      "inputs": [
+        {
+          "name": "player",
+          "type": "address",
+          "internalType": "address"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "",
+          "type": "bool",
+          "internalType": "bool"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "unlockHub",
+      "inputs": [],
+      "outputs": [],
+      "stateMutability": "nonpayable"
+    },
+    {
+      "type": "function",
+      "name": "unlockedAt",
+      "inputs": [
+        {
+          "name": "",
+          "type": "address",
+          "internalType": "address"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "",
+          "type": "uint64",
+          "internalType": "uint64"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "event",
+      "name": "HubUnlocked",
+      "inputs": [
+        {
+          "name": "player",
+          "type": "address",
+          "indexed": true,
+          "internalType": "address"
+        },
+        {
+          "name": "at",
+          "type": "uint64",
+          "indexed": false,
+          "internalType": "uint64"
+        }
+      ],
+      "anonymous": false
+    },
+    {
+      "type": "error",
+      "name": "AlreadyUnlocked",
+      "inputs": []
+    }
+  ]
+}

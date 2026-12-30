@@ -1,0 +1,614 @@
+{
+  "contractAddress": "0xd4a2cb600b0da37f0d9628daa928547eed9d49b3",
+  "network": "ARC-TESTNET",
+  "deployerWalletId": "3c2464b2-8369-52e2-a782-800bbeca5396",
+  "contract_code_path": "/home/user/app/contracts/BlueStory.sol",
+  "contract_compiled_code_path": "/home/user/app/contracts/out/BlueStory.sol/BlueStory.json",
+  "contract_network_and_links": {
+    "Arc Testnet": "https://explorer.testnet.arc.io/address/0xd4a2cb600b0da37f0d9628daa928547eed9d49b3"
+  },
+  "contract_deployments": [
+    {
+      "chain": "Arc Testnet",
+      "address": "0xd4a2cb600b0da37f0d9628daa928547eed9d49b3",
+      "explorerUrl": "https://explorer.testnet.arc.io/address/0xd4a2cb600b0da37f0d9628daa928547eed9d49b3",
+      "txHash": "0xa1e9a7982a2ad3d9306919a983692936a1e8ba46a4fc1c89a5eac9e5a31ae22f",
+      "deployedAt": "2026-12-25T14:26:56.862Z"
+    },
+    {
+      "chain": "Arc Testnet",
+      "address": "0xe9a600d7938dc1a497318cff58aed429f6aa0748",
+      "explorerUrl": "https://explorer.testnet.arc.io/address/0xe9a600d7938dc1a497318cff58aed429f6aa0748",
+      "txHash": "0xd8615ef4a4a8eb0364cb5a88bf5e8a85a38b642a9c542cadd244ed9b061681db",
+      "deployedAt": "2026-12-25T14:01:48.691Z"
+    }
+  ],
+  "abi": [
+    {
+      "type": "constructor",
+      "inputs": [
+        {
+          "name": "usdc_",
+          "type": "address",
+          "internalType": "address"
+        }
+      ],
+      "stateMutability": "nonpayable"
+    },
+    {
+      "type": "function",
+      "name": "DAILY_CAP",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "MAX_SCORE",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "MAX_WAVES_PER_CLAIM",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "REWARD_PER_WAVE",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "SUBMIT_FEE",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "ZONES",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "claimReward",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "uint8",
+          "internalType": "uint8"
+        },
+        {
+          "name": "waves",
+          "type": "uint8",
+          "internalType": "uint8"
+        }
+      ],
+      "outputs": [],
+      "stateMutability": "nonpayable"
+    },
+    {
+      "type": "function",
+      "name": "dailyStatus",
+      "inputs": [
+        {
+          "name": "player",
+          "type": "address",
+          "internalType": "address"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "day",
+          "type": "uint32",
+          "internalType": "uint32"
+        },
+        {
+          "name": "zonesMask",
+          "type": "uint8",
+          "internalType": "uint8"
+        },
+        {
+          "name": "earnedToday",
+          "type": "uint32",
+          "internalType": "uint32"
+        },
+        {
+          "name": "remainingToday",
+          "type": "uint32",
+          "internalType": "uint32"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "fundPool",
+      "inputs": [
+        {
+          "name": "amount",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ],
+      "outputs": [],
+      "stateMutability": "nonpayable"
+    },
+    {
+      "type": "function",
+      "name": "getLeaderboard",
+      "inputs": [
+        {
+          "name": "offset",
+          "type": "uint256",
+          "internalType": "uint256"
+        },
+        {
+          "name": "limit",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "addrs",
+          "type": "address[]",
+          "internalType": "address[]"
+        },
+        {
+          "name": "infos",
+          "type": "tuple[]",
+          "internalType": "struct BlueStory.PlayerInfo[]",
+          "components": [
+            {
+              "name": "best",
+              "type": "uint32",
+              "internalType": "uint32"
+            },
+            {
+              "name": "plays",
+              "type": "uint32",
+              "internalType": "uint32"
+            },
+            {
+              "name": "primary",
+              "type": "uint24",
+              "internalType": "uint24"
+            },
+            {
+              "name": "secondary",
+              "type": "uint24",
+              "internalType": "uint24"
+            },
+            {
+              "name": "accent",
+              "type": "uint24",
+              "internalType": "uint24"
+            },
+            {
+              "name": "hasLook",
+              "type": "bool",
+              "internalType": "bool"
+            },
+            {
+              "name": "earned",
+              "type": "uint128",
+              "internalType": "uint128"
+            }
+          ]
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "playerCount",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "playerInfo",
+      "inputs": [
+        {
+          "name": "player",
+          "type": "address",
+          "internalType": "address"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "",
+          "type": "tuple",
+          "internalType": "struct BlueStory.PlayerInfo",
+          "components": [
+            {
+              "name": "best",
+              "type": "uint32",
+              "internalType": "uint32"
+            },
+            {
+              "name": "plays",
+              "type": "uint32",
+              "internalType": "uint32"
+            },
+            {
+              "name": "primary",
+              "type": "uint24",
+              "internalType": "uint24"
+            },
+            {
+              "name": "secondary",
+              "type": "uint24",
+              "internalType": "uint24"
+            },
+            {
+              "name": "accent",
+              "type": "uint24",
+              "internalType": "uint24"
+            },
+            {
+              "name": "hasLook",
+              "type": "bool",
+              "internalType": "bool"
+            },
+            {
+              "name": "earned",
+              "type": "uint128",
+              "internalType": "uint128"
+            }
+          ]
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "players",
+      "inputs": [
+        {
+          "name": "",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "",
+          "type": "address",
+          "internalType": "address"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "poolBalance",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "saveLook",
+      "inputs": [
+        {
+          "name": "primary",
+          "type": "uint24",
+          "internalType": "uint24"
+        },
+        {
+          "name": "secondary",
+          "type": "uint24",
+          "internalType": "uint24"
+        },
+        {
+          "name": "accent",
+          "type": "uint24",
+          "internalType": "uint24"
+        }
+      ],
+      "outputs": [],
+      "stateMutability": "nonpayable"
+    },
+    {
+      "type": "function",
+      "name": "submitScore",
+      "inputs": [
+        {
+          "name": "score",
+          "type": "uint32",
+          "internalType": "uint32"
+        }
+      ],
+      "outputs": [],
+      "stateMutability": "nonpayable"
+    },
+    {
+      "type": "function",
+      "name": "totalPaid",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "totalSubmissions",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "usdc",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "",
+          "type": "address",
+          "internalType": "contract IERC20"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "event",
+      "name": "LookSaved",
+      "inputs": [
+        {
+          "name": "player",
+          "type": "address",
+          "indexed": true,
+          "internalType": "address"
+        },
+        {
+          "name": "primary",
+          "type": "uint24",
+          "indexed": false,
+          "internalType": "uint24"
+        },
+        {
+          "name": "secondary",
+          "type": "uint24",
+          "indexed": false,
+          "internalType": "uint24"
+        },
+        {
+          "name": "accent",
+          "type": "uint24",
+          "indexed": false,
+          "internalType": "uint24"
+        }
+      ],
+      "anonymous": false
+    },
+    {
+      "type": "event",
+      "name": "PoolFunded",
+      "inputs": [
+        {
+          "name": "from",
+          "type": "address",
+          "indexed": true,
+          "internalType": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256",
+          "indexed": false,
+          "internalType": "uint256"
+        }
+      ],
+      "anonymous": false
+    },
+    {
+      "type": "event",
+      "name": "RewardClaimed",
+      "inputs": [
+        {
+          "name": "player",
+          "type": "address",
+          "indexed": true,
+          "internalType": "address"
+        },
+        {
+          "name": "zone",
+          "type": "uint8",
+          "indexed": false,
+          "internalType": "uint8"
+        },
+        {
+          "name": "waves",
+          "type": "uint8",
+          "indexed": false,
+          "internalType": "uint8"
+        },
+        {
+          "name": "amount",
+          "type": "uint256",
+          "indexed": false,
+          "internalType": "uint256"
+        }
+      ],
+      "anonymous": false
+    },
+    {
+      "type": "event",
+      "name": "ScoreSubmitted",
+      "inputs": [
+        {
+          "name": "player",
+          "type": "address",
+          "indexed": true,
+          "internalType": "address"
+        },
+        {
+          "name": "score",
+          "type": "uint32",
+          "indexed": false,
+          "internalType": "uint32"
+        },
+        {
+          "name": "plays",
+          "type": "uint32",
+          "indexed": false,
+          "internalType": "uint32"
+        }
+      ],
+      "anonymous": false
+    },
+    {
+      "type": "error",
+      "name": "DailyCapReached",
+      "inputs": []
+    },
+    {
+      "type": "error",
+      "name": "InvalidScore",
+      "inputs": []
+    },
+    {
+      "type": "error",
+      "name": "InvalidWaves",
+      "inputs": []
+    },
+    {
+      "type": "error",
+      "name": "InvalidZone",
+      "inputs": []
+    },
+    {
+      "type": "error",
+      "name": "NotHighScore",
+      "inputs": [
+        {
+          "name": "best",
+          "type": "uint32",
+          "internalType": "uint32"
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "PoolEmpty",
+      "inputs": [
+        {
+          "name": "available",
+          "type": "uint256",
+          "internalType": "uint256"
+        },
+        {
+          "name": "needed",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "ReentrancyGuardReentrantCall",
+      "inputs": []
+    },
+    {
+      "type": "error",
+      "name": "SafeERC20FailedOperation",
+      "inputs": [
+        {
+          "name": "token",
+          "type": "address",
+          "internalType": "address"
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "ZeroAddress",
+      "inputs": []
+    },
+    {
+      "type": "error",
+      "name": "ZeroAmount",
+      "inputs": []
+    },
+    {
+      "type": "error",
+      "name": "ZoneAlreadyClaimed",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "uint8",
+          "internalType": "uint8"
+        }
+      ]
+    }
+  ]
+}

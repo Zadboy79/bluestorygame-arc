@@ -1,0 +1,17 @@
+# Render Blueprint for the Blue Story game server (free plan, testnet only).
+# Render reads this file when you choose New > Blueprint and picks the repository.
+services:
+  - type: web
+    name: blue-story-server
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node server.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      # Render makes a long random value for this and keeps it secret. You never need to see or copy it.
+      - key: SIGNER_SECRET
+        generateValue: true
