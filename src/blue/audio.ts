@@ -185,6 +185,9 @@ function playStep(tr: Track, s: number, when: number, stepDur: number) {
   }
 }
 
+/** The last few scheduled music steps, so the Hub mini-games can follow the beat that is playing right now. */
+const recentSteps: { index: number; time: number; dur: number }[] = []
+
 function schedule() {
   const c = ctx
   if (!c) return
@@ -193,6 +196,8 @@ function schedule() {
   while (nextTime < c.currentTime + 0.18) {
     const swingOffset = step % 2 === 1 ? stepDur * tr.swing : 0
     playStep(tr, step, nextTime + swingOffset, stepDur)
+    recentSteps.push({ index: step, time: nextTime, dur: stepDur })
+    if (recentSteps.length > 24) recentSteps.shift()
     nextTime += stepDur
     step += 1
   }
@@ -238,6 +243,7 @@ export const audio = {
     if (!c) return
     zone = z
     step = 0
+    recentSteps.length = 0
     nextTime = c.currentTime + 0.1
     applyLevels(0.05)
     if (timer === undefined) timer = window.setInterval(schedule, 50)
@@ -255,6 +261,7 @@ export const audio = {
     if (z === zone) return
     zone = z
     step = 0
+    recentSteps.length = 0
     if (ctx && musicGain) {
       musicGain.gain.cancelScheduledValues(ctx.currentTime)
       musicGain.gain.setValueAtTime(0.01, ctx.currentTime)
@@ -271,6 +278,17 @@ export const audio = {
     applyLevels(0.12)
   },
   isDj: () => dj,
+  /** Where the music is right now, counted in beats since it started (null when no music is running). */
+  beatNow(): number | null {
+    if (!ctx || timer === undefined) return null
+    const now = ctx.currentTime
+    let last: (typeof recentSteps)[number] | null = null
+    for (const r of recentSteps) if (r.time <= now) last = r
+    if (!last) return null
+    return (last.index + Math.min(1, (now - last.time) / last.dur)) / 4
+  },
+  /** Beats per minute of the track that is playing. */
+  bpmNow: () => TRACKS[zone].bpm * (inHub() && dj ? DJ_TEMPO : 1),
 }
 
 export const sfx = {

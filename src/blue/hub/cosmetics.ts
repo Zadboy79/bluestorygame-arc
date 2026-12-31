@@ -61,9 +61,11 @@ export const OUTFITS: ShopItem<OutfitId>[] = [
 export const isUnlocked = (best: number, unlock: number) => best >= unlock
 
 /** A look with a cosmetic change applied. Colors and character stay as they are unless the change says otherwise. */
-export function withCosmetic(look: Look, patch: Partial<Pick<Look, 'primary' | 'hat' | 'outfit'>>): Look {
+export function withCosmetic(look: Look, patch: Partial<Pick<Look, 'primary' | 'hat' | 'outfit' | 'bullets' | 'trail'>>): Look {
   const next: Look = { ...look, ...patch }
   if (next.hat === 'none') delete next.hat
   if (next.outfit === 'none') delete next.outfit
+  if (!next.bullets) delete next.bullets
+  if (!next.trail) delete next.trail
   return next
 }

@@ -6,6 +6,7 @@ import Avatar from './Avatar'
 import { PRESETS, loadCustomLook, sameColors, sameLook, saveLookLocal } from './lib'
 import { CHARACTERS, characterDef, lookName } from './characters'
 import CharacterCreator from './CharacterCreator'
+import PassBar from './tournament/PassBar'
 import { defaultCustomLook } from './customChar'
 import { useMyChainCharacter, useSaveCharacter } from './customChain'
 import { useBlueActions, useMyInfo } from './hooks'
@@ -132,6 +133,8 @@ export default function Customizer({ look, onSave }: Props) {
       </div>
 
       {editing && isCustom && <CharacterCreator look={draft} onChange={setDraft} onClose={() => setEditing(false)} />}
+
+      <PassBar compact />
 
       <div className="glass-card p-4">
         <p className="label mb-2">Palettes</p>

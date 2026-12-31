@@ -1,9 +1,9 @@
 {
   "name": "blue-story-server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Game server for Blue Story: signs scores and syncs the shared Hub. Testnet only.",
+  "description": "Game server for Blue Story: signs Tournament scores, serves the weekly leaderboard and result, syncs the shared Hub and runs the weekend Boss Raid. Testnet only.",
   "scripts": {
     "start": "node server.mjs"
   },
@@ -11,7 +11,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "viem": "^2.21.0",
+    "viem": "2.57.5",
     "ws": "^8.18.0"
   }
 }

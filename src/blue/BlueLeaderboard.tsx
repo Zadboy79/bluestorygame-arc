@@ -6,11 +6,15 @@ import { useWalletGate } from '@/hooks/useWalletGate'
 import Avatar from './Avatar'
 import { useBlueBoard } from './hooks'
 import { useChainCharacters } from './customChain'
+import { useBoard, useClock } from './tournament/tHooks'
 import { lookName } from './characters'
 
 export default function BlueLeaderboard() {
   const { rows, isLoading, isError } = useBlueBoard()
   const { address } = useWalletGate()
+  const { week } = useClock()
+  const weekly = useBoard(week).data
+  const weekScore = new Map((weekly?.rows ?? []).map((r) => [r.player.toLowerCase(), r.score]))
   const customs = useChainCharacters(rows.slice(0, 30).map((r) => r.address))
 
   if (isLoading) {
@@ -30,9 +34,10 @@ export default function BlueLeaderboard() {
         <p className="text-sm" style={{ color: 'var(--muted)' }}>Best score and USDC earned, stored onchain with each player's colors.</p>
       </div>
       <div className="glass-card p-1">
-        <div className="grid grid-cols-[28px_1fr_70px_84px] items-center gap-2 px-3 py-2">
+        <div className="grid grid-cols-[28px_1fr_58px_60px_80px] items-center gap-2 px-3 py-2">
           <span className="label">#</span>
           <span className="label">Player</span>
+          <span className="label text-right" title="Tournament Score this week">Week</span>
           <span className="label text-right">Score</span>
           <span className="label text-right">USDC earned</span>
         </div>
@@ -41,7 +46,7 @@ export default function BlueLeaderboard() {
           return (
             <div
               key={r.address}
-              className="grid grid-cols-[28px_1fr_70px_84px] items-center gap-2 rounded-2xl px-3 py-2"
+              className="grid grid-cols-[28px_1fr_58px_60px_80px] items-center gap-2 rounded-2xl px-3 py-2"
               style={mine ? { background: 'rgba(133,177,237,0.2)' } : undefined}
             >
               <span className="display tnum text-sm font-bold" style={{ color: i < 3 ? 'var(--ink)' : 'var(--subtle)' }}>{i + 1}</span>
@@ -55,6 +60,7 @@ export default function BlueLeaderboard() {
                   )}
                 </span>
               </span>
+              <span className="tnum text-right text-sm font-semibold" style={{ color: 'var(--muted)' }}>{weekScore.get(r.address.toLowerCase()) ?? '-'}</span>
               <span className="display tnum text-right text-lg font-bold">{r.best > 0 ? r.best : '-'}</span>
               <span className="tnum inline-flex items-center justify-end gap-1 text-right text-sm font-semibold">
                 <TokenUSDC variant="branded" size={13} /> {usd(r.earned)}

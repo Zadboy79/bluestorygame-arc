@@ -208,3 +208,31 @@ export function drawBoat(ctx: Ctx, x: number, y: number, t: number, color: strin
   ctx.fillRect(x - 5, y - 22 + bob, 4, 4)
   ctx.fillRect(x + 1, y - 22 + bob, 4, 4)
 }
+
+/** The Arcade Shooting cabinet on the boardwalk: a light-up target game, no gun. */
+export function drawArcadeCabinet(ctx: Ctx, x: number, y: number, t: number) {
+  groundShadow(ctx, x, y, 20)
+  block(ctx, x - 15, y - 56, 30, 56, 5, '#2a1d5e')
+  ctx.fillStyle = '#0b0720'
+  ctx.fillRect(x - 11, y - 50, 22, 20)
+  // the screen: a target that pulses
+  const pulse = (Math.sin(t * 5) + 1) / 2
+  for (const [r, c] of [[8, NEON.pink], [5, '#ffffff'], [2.5, NEON.yellow]] as const) {
+    ctx.fillStyle = c
+    ctx.beginPath()
+    ctx.arc(x, y - 40, r + pulse * 1.2, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.fillStyle = NEON.cyan
+  ctx.fillRect(x - 13, y - 26, 26, 3)
+  ctx.fillStyle = NEON.pink
+  ctx.beginPath()
+  ctx.arc(x - 6, y - 17, 3, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = NEON.yellow
+  ctx.beginPath()
+  ctx.arc(x + 6, y - 17, 3, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = NEON.pink
+  ctx.fillRect(x - 15, y - 62, 30, 6)
+}

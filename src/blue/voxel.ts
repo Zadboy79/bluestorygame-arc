@@ -24,6 +24,9 @@ export interface Look {
   /** Cosmetics unlocked with score in the Hub. */
   hat?: HatId
   outfit?: OutfitId
+  /** Battle Pass skins: glowing rainbow bullets, and a sparkle trail around the feet. */
+  bullets?: 'neon'
+  trail?: 'sparkle'
   /** Optional overrides used by the crowd in the Hub so every townsperson is different. */
   skin?: string
   hair?: string

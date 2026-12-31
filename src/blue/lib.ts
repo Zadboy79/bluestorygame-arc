@@ -67,6 +67,8 @@ export function loadLook(): Look {
       } else if (character) look.character = character
       if (HATS.some((h) => h.id === v.hat) && v.hat !== 'none') look.hat = v.hat
       if (OUTFITS.some((o) => o.id === v.outfit) && v.outfit !== 'none') look.outfit = v.outfit
+      if (v.bullets === 'neon') look.bullets = 'neon'
+      if (v.trail === 'sparkle') look.trail = 'sparkle'
       return look
     }
   } catch {

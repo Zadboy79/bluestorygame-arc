@@ -1,5 +1,6 @@
 import { VIEW_H, VIEW_W } from '../layout'
-import { drawNameTag, drawPlayer, lookName, type Pose } from '../characters'
+import { drawNameTag, drawPlayer, drawTrail, lookName, type Pose } from '../characters'
+import { drawRemote, drawRemoteTags } from './remoteDraw'
 import { DJ_SPOT, FLOOR, HUB_H, HUB_W, RIVER_X } from './hubMap'
 import { inHub } from './hubNpcs'
 import { citizenPose, drawCitizen, drawCitizenTag } from './citizenArt'
@@ -104,6 +105,7 @@ export function drawHeroPlayer(ctx: Ctx, look: Look, x: number, y: number, hop: 
   for (const [ox, oy] of [[-2.4, 0], [2.4, 0], [0, -2.4], [0, 2.4], [-1.7, -1.7], [1.7, -1.7], [1.7, 1.7], [-1.7, 1.7]]) {
     drawPlayer(ctx, x + ox, y + oy - hop, look, 0, step, 1, true, false, pose)
   }
+  drawTrail(ctx, look, x, y, t)
   drawPlayer(ctx, x, y - hop, look, 0, step, 1, false, false, pose)
 }
 
@@ -239,6 +241,13 @@ export function renderHub(e: HubEngine) {
       },
     })
   }
+  const people: { x: number; y: number; name: string }[] = []
+  if (e.net) {
+    for (const r of e.net.remotes.values()) {
+      if (r.scene !== 'hub' || !vis(r.x, r.y, 60)) continue
+      items.push({ y: r.y, draw: () => drawRemote(ctx, r, r.x, r.y, t, people) })
+    }
+  }
   const p = e.p
   const em = e.emote
   items.push({
@@ -260,6 +269,7 @@ export function renderHub(e: HubEngine) {
   items.sort((a, b) => a.y - b.y).forEach((i) => i.draw())
   const tagScale = Math.min(1.5, Math.max(1, 0.85 / z))
   for (const tg of tags) drawCitizenTag(ctx, tg.x, tg.y, tg.name, tagScale)
+  drawRemoteTags(ctx, people)
   // the DJ booth: a hint to click the DJ, or a badge while DJ Mode is on
   const djDist = Math.hypot(e.p.x - DJ_SPOT.x, e.p.y - DJ_SPOT.y)
   if (e.dj) djPill(ctx, DJ_SPOT.x, DJ_SPOT.y - 118, 'DJ MODE ON', '#ff4fd8', tagScale, t)
@@ -302,6 +312,7 @@ export function renderHub(e: HubEngine) {
     ctx.fillRect(0, 0, VIEW_W, VIEW_H)
   }
   drawMinimap(ctx, e, vw, vh)
+  e.mini?.draw(ctx, e.pointer)
   if (e.stick) {
     ctx.strokeStyle = 'rgba(255,255,255,0.5)'
     ctx.lineWidth = 3

@@ -1,21 +1,24 @@
 import { VIEW_H, VIEW_W } from '../layout'
 import { resolve } from '../zones'
 import { audio, sfx } from '../audio'
+import { tracker } from '../tournament/tracker'
+import { MiniGame, type MiniKind, type MiniResult } from './minigames'
 import type { Look } from '../voxel'
 import { buildHubGround } from './hubGround'
-import { CINEMA_SPOT, DISCO_ZONE, DJ_SPOT, HUB_H, HUB_W, START, areaAt, buildHubWorld, nearCinemaDoor, nearStall, type Area, type StallSpot } from './hubMap'
+import { ARCADE_CAB, CINEMA_SPOT, DANCE_SPOT, DISCO_ZONE, DJ_SPOT, HUB_H, HUB_W, START, areaAt, buildHubWorld, nearCinemaDoor, nearStall, type Area, type StallSpot } from './hubMap'
 import { inCinema, inHub, makeNpcs, updateNpcs } from './hubNpcs'
 import { renderHub } from './hubRender'
+import type { HubNet } from './multiplayer'
 import { AUDIENCE_SEATS, EXIT_SPOT, POPCORN_SPOT, ROOM_BOUNDS, ROOM_START, SEATS, nearExit, nearPopcorn, renderCinema, roomRects, seatCircles, seatNear } from './cinemaRoom'
 
 export type Emote = 'hi' | 'wave' | 'dance' | 'cheer' | 'drink'
 export interface EmoteState { kind: Emote; t: number; dur: number }
 export interface HubSpark { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; kind: 'note' | 'star' | 'bubble' }
-export type PromptId = 'enter' | 'sit' | 'watch' | 'popcorn' | 'exit' | 'dj'
+export type PromptId = 'enter' | 'sit' | 'watch' | 'popcorn' | 'exit' | 'dj' | 'dance' | 'arcade'
 /** Something the player can do right now with E. x and y are where the key hint floats (room coordinates inside the cinema). */
 export interface Prompt { id: PromptId; label: string; x: number; y: number }
 export interface HubInfo { area: string; kind: Area['kind'] | null; stall: { id: string; name: string } | null; prompt: { id: PromptId; label: string } | null }
-export interface HubHooks { onInfo: (info: HubInfo) => void; onShop: () => void; onStall: (id: string) => void; onWatch: (open: boolean) => void; onDj: (on: boolean) => void }
+export interface HubHooks { onInfo: (info: HubInfo) => void; onShop: () => void; onStall: (id: string) => void; onWatch: (open: boolean) => void; onDj: (on: boolean) => void; onMini: (r: MiniResult) => void }
 
 const NEAR = 1
 const FAR = 0.62
@@ -49,6 +52,9 @@ export class HubEngine {
   floorBoost = 0
   /** DJ Mode: on or off, how far the lights and dancers have ramped up (0 to 1), and the clock the disco runs on. */
   dj = false
+  /** The Disco Dance or Arcade Shooting game being played, if any, and where the pointer is (for aiming). */
+  mini: MiniGame | null = null
+  pointer = { x: 480, y: 300 }
   djBoost = 0
   discoClock = 0
   area: Area | null = null
@@ -65,7 +71,7 @@ export class HubEngine {
   private sparkTimer = 0
   private areaName = ''
 
-  constructor(public canvas: HTMLCanvasElement, look: Look, private hooks: HubHooks) {
+  constructor(public canvas: HTMLCanvasElement, look: Look, private hooks: HubHooks, public net: HubNet | null = null) {
     this.look = look
     const dpr = Math.min(2, window.devicePixelRatio || 1)
     canvas.width = VIEW_W * dpr
@@ -79,6 +85,13 @@ export class HubEngine {
 
   setLook(look: Look) {
     this.look = look
+  }
+
+  /** Seats nobody can take right now: the audience's, and the ones real players are sitting in. */
+  takenNow(): Set<number> {
+    const taken = new Set(this.taken)
+    if (this.net) for (const r of this.net.remotes.values()) if (r.scene === 'cinema' && r.seat !== null) taken.add(r.seat)
+    return taken
   }
   setFar(far: boolean) {
     this.zoomTarget = far ? FAR : NEAR
@@ -101,6 +114,23 @@ export class HubEngine {
     cancelAnimationFrame(this.raf)
     this.detach()
     audio.setDj(false)
+  }
+
+  startMini(kind: MiniKind) {
+    if (this.mini || this.scene !== 'hub') return
+    this.emote = null
+    this.mini = new MiniGame(kind)
+    sfx.coin()
+  }
+
+  private finishMini() {
+    const game = this.mini
+    if (!game) return
+    this.mini = null
+    const r = game.result()
+    sfx.wave()
+    if (r.hits > 0) tracker.onMinigame(r.kind === 'dance' ? 0 : 1, r.hits, r.seconds)
+    this.hooks.onMini(r)
   }
 
   /** Turns DJ Mode on or off. Louder, stronger bass and a faster beat, faster lights and dancers. */
@@ -191,7 +221,7 @@ export class HubEngine {
       const id = this.prompt?.id
       if (id === 'watch') this.standUp()
       else if (id === 'sit') {
-        const i = seatNear(this.p.x, this.p.y, this.taken)
+        const i = seatNear(this.p.x, this.p.y, this.takenNow())
         if (i === null) return
         this.seat = i
         this.emote = null
@@ -203,7 +233,9 @@ export class HubEngine {
       else if (id === 'exit') this.exitCinema()
       return
     }
-    if (this.prompt?.id === 'dj') this.toggleDj()
+    if (this.prompt?.id === 'dance') this.startMini('dance')
+    else if (this.prompt?.id === 'arcade') this.startMini('arcade')
+    else if (this.prompt?.id === 'dj') this.toggleDj()
     else if (this.prompt?.id === 'enter') this.enterCinema()
     else if (this.stall) this.hooks.onStall(this.stall.id)
     else if (this.area?.kind === 'shop') this.hooks.onShop()
@@ -225,6 +257,11 @@ export class HubEngine {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault()
     if (e.repeat) return
     this.keys.add(e.code)
+    if (this.mini) {
+      if (e.code === 'Escape') this.mini = null
+      else this.mini.press(e.code)
+      return
+    }
     if (e.code === 'Escape') this.exitCinema()
     else if (e.code === 'KeyE') this.interact()
     else if (e.code === 'Digit1') this.doEmote('hi')
@@ -240,6 +277,11 @@ export class HubEngine {
   }
   private onPointerDown = (e: PointerEvent) => {
     const c = this.toCanvas(e)
+    this.pointer = c
+    if (this.mini) {
+      this.mini.click(c.x, c.y)
+      return
+    }
     // clicking the DJ turns DJ Mode on or off (the player has to be close to the booth)
     if (this.scene === 'hub' && e.pointerType !== 'touch') {
       const wx = this.cam.x + c.x / this.zoom
@@ -255,6 +297,7 @@ export class HubEngine {
     }
   }
   private onPointerMove = (e: PointerEvent) => {
+    this.pointer = this.toCanvas(e)
     if (!this.stick || e.pointerId !== this.stick.id) return
     const c = this.toCanvas(e)
     const dx = c.x - this.stick.ox
@@ -314,7 +357,11 @@ export class HubEngine {
     this.clock += dt
     this.watchK += ((this.scene === 'cinema' && this.watching ? 1 : 0) - this.watchK) * Math.min(1, dt * 6)
     const p = this.p
-    const mv = this.moveVector()
+    const mv = this.mini ? { ax: 0, ay: 0, len: 0 } : this.moveVector()
+    if (this.mini) {
+      this.mini.update()
+      if (this.mini.done) this.finishMini()
+    }
     const cheering = this.emote?.kind === 'cheer'
     if (mv.len > 0.05 && !cheering) {
       if (this.seat !== null) this.standUp()
@@ -352,6 +399,10 @@ export class HubEngine {
     }
     this.sparks = this.sparks.filter((s) => s.life > 0)
     updateNpcs(this.npcs, dt)
+    if (this.net) {
+      this.net.step(dt)
+      this.net.send(Math.round(this.p.x), Math.round(this.p.y), this.scene, this.seat, this.emote?.kind ?? null, this.watching)
+    }
 
     const inDisco = this.scene === 'hub' && p.x > DISCO_ZONE.x && p.x < DISCO_ZONE.x + DISCO_ZONE.w && p.y > DISCO_ZONE.y && p.y < DISCO_ZONE.y + DISCO_ZONE.h
     // DJ Mode belongs to Architects Disco: walking out of it switches it off
@@ -385,12 +436,20 @@ export class HubEngine {
     const name = area?.name ?? 'Blue Night Hub'
     const door = nearCinemaDoor(p.x, p.y)
     const nearDj = Math.hypot(p.x - DJ_SPOT.x, p.y - DJ_SPOT.y) < 130
-    this.prompt = door
-      ? { id: 'enter', label: 'Enter ARC CINEMA (E)', x: CINEMA_SPOT.x, y: CINEMA_SPOT.y }
-      : nearDj
-        ? { id: 'dj', label: this.dj ? 'Turn DJ Mode off (E)' : 'Turn the music up (E)', x: DJ_SPOT.x, y: DJ_SPOT.y }
-        : null
-    const key = `${name}|${stall?.id ?? ''}|${door ? 'enter' : ''}|${nearDj ? (this.dj ? 'dj-on' : 'dj') : ''}`
+    const onDance = Math.hypot(p.x - DANCE_SPOT.x, p.y - DANCE_SPOT.y) < DANCE_SPOT.r
+    const nearArcade = Math.hypot(p.x - ARCADE_CAB.x, p.y - ARCADE_CAB.y) < 64
+    this.prompt = this.mini
+      ? null
+      : door
+        ? { id: 'enter', label: 'Enter ARC CINEMA (E)', x: CINEMA_SPOT.x, y: CINEMA_SPOT.y }
+        : nearDj
+          ? { id: 'dj', label: this.dj ? 'Turn DJ Mode off (E)' : 'Turn the music up (E)', x: DJ_SPOT.x, y: DJ_SPOT.y }
+          : onDance
+            ? { id: 'dance', label: 'Play Disco Dance (E)', x: DANCE_SPOT.x, y: DANCE_SPOT.y }
+            : nearArcade
+              ? { id: 'arcade', label: 'Play Arcade Shooting (E)', x: ARCADE_CAB.x, y: ARCADE_CAB.y }
+              : null
+    const key = `${name}|${stall?.id ?? ''}|${door ? 'enter' : ''}|${nearDj ? (this.dj ? 'dj-on' : 'dj') : ''}|${this.prompt?.id ?? ''}`
     if (key !== this.promptKey) {
       this.promptKey = key
       this.areaName = name
@@ -409,7 +468,7 @@ export class HubEngine {
       const st = SEATS[this.seat]
       return { id: 'watch', label: 'Stand up (E)', x: st.x, y: st.y - 62 }
     }
-    const free = seatNear(p.x, p.y, this.taken)
+    const free = seatNear(p.x, p.y, this.takenNow())
     if (free !== null) return { id: 'sit', label: 'Watch the video (E)', x: SEATS[free].x, y: SEATS[free].y - 62 }
     if (nearPopcorn(p.x, p.y)) return { id: 'popcorn', label: 'Popcorn (E)', x: POPCORN_SPOT.x, y: POPCORN_SPOT.y - 40 }
     if (nearExit(p.x, p.y)) return { id: 'exit', label: 'Leave to the Hub (E)', x: EXIT_SPOT.x, y: EXIT_SPOT.y - 40 }

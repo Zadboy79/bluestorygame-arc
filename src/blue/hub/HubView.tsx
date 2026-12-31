@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import AudioSettings from '../AudioSettings'
-import { ArrowLeft, Clapperboard, DoorOpen, GlassWater, Store, Hand, Lock, MessageCircle, Moon, Music, PartyPopper, Shirt, SkipForward, Sun, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { useSeasonPoints } from '../tournament/PassBar'
+import { levelFor, passLevelOf, type PassKind } from '../tournament/pass'
+import { useAccount } from 'wagmi'
+import { lookName } from '../characters'
+import { HubNet, type NetStatus } from './multiplayer'
+import type { MiniResult } from './minigames'
+import { shortAddr } from '@/lib/chain'
+import { ArrowLeft, Users, Clapperboard, DoorOpen, GlassWater, Store, Hand, Lock, MessageCircle, Moon, Music, PartyPopper, Shirt, SkipForward, Sun, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { audio, HUB_TRACK } from '../audio'
 import { useMyInfo } from '../hooks'
 import Avatar from '../Avatar'
@@ -55,7 +62,7 @@ function RoundButton({ label, onClick, children }: { label: string; onClick: () 
   )
 }
 
-function Chip({ active, locked, need, onClick, children }: { active: boolean; locked: boolean; need: number; onClick: () => void; children: ReactNode }) {
+function Chip({ active, locked, need, onClick, children }: { active: boolean; locked: boolean; need: string; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -72,7 +79,7 @@ function Chip({ active, locked, need, onClick, children }: { active: boolean; lo
       {children}
       {locked && (
         <span className="flex items-center gap-0.5 text-[10px] opacity-80">
-          <Lock size={10} /> Score {need}
+          <Lock size={10} /> {need}
         </span>
       )}
     </button>
@@ -148,12 +155,33 @@ const SCREEN_BOX = {
   height: `${(THEATRE.h / 600) * 100}%`,
 }
 
+/** What other players call you in the shared Hub. */
+function myName(look: Look, address: string | undefined): string {
+  if (look.character && look.character !== 'hero') return lookName(look)
+  return address ? `Player ${address.slice(2, 6)}` : 'Player'
+}
+
 /** The Arc video on the cinema's big screen. */
-function ScreenPlayer({ onLeave }: { onLeave: () => void }) {
-  return <YouTubeScreen onLeave={onLeave} leaveLabel="Leave to the Hub (Esc)" leaveIcon={<DoorOpen size={16} />} style={SCREEN_BOX} />
+function ScreenPlayer({ onLeave, net }: { onLeave: () => void; net: HubNet | null }) {
+  // everyone in the cinema watches the same moment of the video: start where the screening is and keep in step
+  const [startAt] = useState(() => (net && net.status === 'online' ? net.showSeconds() : 0))
+  return (
+    <YouTubeScreen
+      onLeave={onLeave}
+      leaveLabel="Leave to the Hub (Esc)"
+      leaveIcon={<DoorOpen size={16} />}
+      style={SCREEN_BOX}
+      startAt={startAt}
+      syncTime={() => (net && net.status === 'online' && net.show.startedAt !== null ? net.showSeconds() : null)}
+    />
+  )
 }
 
 function ShopPanel({ look, best, onLook, onClose }: { look: Look; best: number; onLook: (l: Look) => void; onClose: () => void }) {
+  // an item opens with a high enough best Score, or with the Battle Pass level that rewards it
+  const level = levelFor(useSeasonPoints())
+  const open = (unlock: number, kind: PassKind, id: string) => best >= unlock || (passLevelOf(kind, id) > 0 && level >= passLevelOf(kind, id))
+  const need = (unlock: number, kind: PassKind, id: string) => (passLevelOf(kind, id) > 0 ? `Score ${unlock} or Pass level ${passLevelOf(kind, id)}` : `Score ${unlock}`)
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center p-2" style={{ background: 'rgba(10,6,30,0.62)' }}>
       <div className="glass-card max-h-full w-full max-w-xl overflow-y-auto p-3">
@@ -181,7 +209,7 @@ function ShopPanel({ look, best, onLook, onClose }: { look: Look; best: number; 
                 {SHIRTS.map((s) => {
                   const locked = !isUnlocked(best, s.unlock)
                   return (
-                    <Chip key={s.name} active={sameColor(look.primary, s.color)} locked={locked} need={s.unlock} onClick={() => onLook(withCosmetic(look, { primary: s.color }))}>
+                    <Chip key={s.name} active={sameColor(look.primary, s.color)} locked={locked} need={`Score ${s.unlock}`} onClick={() => onLook(withCosmetic(look, { primary: s.color }))}>
                       <span className="h-3.5 w-3.5 rounded-md border border-white/60" style={{ background: s.color }} />
                       {s.name}
                     </Chip>
@@ -193,7 +221,7 @@ function ShopPanel({ look, best, onLook, onClose }: { look: Look; best: number; 
               <p className="label mb-1">Hat</p>
               <div className="flex flex-wrap gap-1.5">
                 {HATS.map((h) => (
-                  <Chip key={h.id} active={(look.hat ?? 'none') === h.id} locked={!isUnlocked(best, h.unlock)} need={h.unlock} onClick={() => onLook(withCosmetic(look, { hat: h.id }))}>
+                  <Chip key={h.id} active={(look.hat ?? 'none') === h.id} locked={!open(h.unlock, 'hat', h.id)} need={need(h.unlock, 'hat', h.id)} onClick={() => onLook(withCosmetic(look, { hat: h.id }))}>
                     {h.name}
                   </Chip>
                 ))}
@@ -203,11 +231,21 @@ function ShopPanel({ look, best, onLook, onClose }: { look: Look; best: number; 
               <p className="label mb-1">Outfit</p>
               <div className="flex flex-wrap gap-1.5">
                 {OUTFITS.map((o) => (
-                  <Chip key={o.id} active={(look.outfit ?? 'none') === o.id} locked={!isUnlocked(best, o.unlock)} need={o.unlock} onClick={() => onLook(withCosmetic(look, { outfit: o.id }))}>
+                  <Chip key={o.id} active={(look.outfit ?? 'none') === o.id} locked={!open(o.unlock, 'outfit', o.id)} need={need(o.unlock, 'outfit', o.id)} onClick={() => onLook(withCosmetic(look, { outfit: o.id }))}>
                     {o.name}
                   </Chip>
                 ))}
               </div>
+            </div>
+            <div>
+              <p className="label mb-1">Gun skin and effect (Battle Pass)</p>
+              <div className="flex flex-wrap gap-1.5">
+                <Chip active={!look.bullets} locked={false} need="" onClick={() => onLook(withCosmetic(look, { bullets: undefined }))}>Standard bullets</Chip>
+                <Chip active={look.bullets === 'neon'} locked={level < passLevelOf('bullets', 'neon')} need={`Pass level ${passLevelOf('bullets', 'neon')}`} onClick={() => onLook(withCosmetic(look, { bullets: 'neon' }))}>Neon bullets</Chip>
+                <Chip active={!look.trail} locked={false} need="" onClick={() => onLook(withCosmetic(look, { trail: undefined }))}>No trail</Chip>
+                <Chip active={look.trail === 'sparkle'} locked={level < passLevelOf('trail', 'sparkle')} need={`Pass level ${passLevelOf('trail', 'sparkle')}`} onClick={() => onLook(withCosmetic(look, { trail: 'sparkle' }))}>Sparkle trail</Chip>
+              </div>
+              <p className="mt-1 text-[11px]" style={{ color: 'var(--muted)' }}>Battle Pass level {level}. Season Points come from playing, never from buying.</p>
             </div>
           </div>
         </div>
@@ -229,8 +267,14 @@ export default function HubView({ look, game, startInCinema, mode, onLook, onClo
   const [stallId, setStallId] = useState<string | null>(null)
   const [usdcShop, setUsdcShop] = useState(false)
   const [watch, setWatch] = useState(false)
+  const { address } = useAccount()
+  const addressRef = useRef(address)
+  const [people, setPeople] = useState<{ status: NetStatus; names: { name: string; address: string | null; you?: boolean }[] }>({ status: 'off', names: [] })
+  const [peopleOpen, setPeopleOpen] = useState(false)
+  const [net, setNet] = useState<HubNet | null>(null)
   const [djOn, setDjOn] = useState(false)
   const [djMsg, setDjMsg] = useState<string | null>(null)
+  const [miniMsg, setMiniMsg] = useState<string | null>(null)
   const [screenOn, setScreenOn] = useState(false)
   const { best: chainBest } = useMyInfo()
   const best = Math.max(loadBestScore(), chainBest)
@@ -247,6 +291,15 @@ export default function HubView({ look, game, startInCinema, mode, onLook, onClo
     setDjOn(on)
     setDjMsg(on ? 'DJ Mode ON — Music up!' : 'DJ Mode OFF')
   }, [])
+  const onMini = useCallback((r: MiniResult) => {
+    const name = r.kind === 'dance' ? 'Disco Dance' : 'Arcade Shooting'
+    setMiniMsg(r.hits > 0 ? `${name}: ${r.hits} ${r.hits === 1 ? 'hit' : 'hits'}. Up to +${Math.min(20, r.hits)} Tournament points (limit 20 a day per game, 40 a day in all).` : `${name}: no hits this time. Try again!`)
+  }, [])
+  useEffect(() => {
+    if (!miniMsg) return
+    const id = setTimeout(() => setMiniMsg(null), 6000)
+    return () => clearTimeout(id)
+  }, [miniMsg])
   useEffect(() => {
     if (!djMsg) return
     const id = setTimeout(() => setDjMsg(null), 2600)
@@ -261,21 +314,33 @@ export default function HubView({ look, game, startInCinema, mode, onLook, onClo
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const engine = new HubEngine(canvas, lookRef.current, { onInfo: setInfo, onShop: () => setShop(true), onStall: (id) => (id === 'usdc-shop' ? setUsdcShop(true) : setStallId(id)), onWatch, onDj })
+    const net = new HubNet()
+    const profile = () => ({ name: myName(lookRef.current, addressRef.current), address: addressRef.current ?? null, look: lookRef.current })
+    net.onChange = () =>
+      setPeople({
+        status: net.status,
+        names: [{ name: myName(lookRef.current, addressRef.current), address: addressRef.current ?? null, you: true }, ...[...net.remotes.values()].map((r) => ({ name: r.look.character && r.look.character !== 'hero' ? lookName(r.look) : r.name, address: r.address }))],
+      })
+    const engine = new HubEngine(canvas, lookRef.current, { onInfo: setInfo, onShop: () => setShop(true), onStall: (id) => (id === 'usdc-shop' ? setUsdcShop(true) : setStallId(id)), onWatch, onDj, onMini }, net)
+    net.start(profile())
+    setNet(net)
     engineRef.current = engine
     engine.start()
     if (startInCinema) engine.enterCinema()
     audio.startMusic(HUB_TRACK)
     return () => {
+      net.stop()
       engine.stop()
       engineRef.current = null
     }
-  }, [onWatch, onDj, startInCinema])
+  }, [onWatch, onDj, onMini, startInCinema])
 
   useEffect(() => {
     lookRef.current = look
+    addressRef.current = address
     engineRef.current?.setLook(look)
-  }, [look])
+    engineRef.current?.net?.updateProfile({ name: myName(look, address), address: address ?? null, look })
+  }, [look, address])
 
   const emote = (kind: Emote) => void engineRef.current?.doEmote(kind)
   const toggleFar = () => {
@@ -321,6 +386,22 @@ export default function HubView({ look, game, startInCinema, mode, onLook, onClo
         <span className="rounded-full px-3 py-1 text-xs font-bold text-white" style={{ background: 'rgba(23,18,53,0.78)', border: '1px solid rgba(255,255,255,0.28)' }}>
           Blue Night Hub · {info.area}
         </span>
+        {people.status !== 'off' && (
+          <button type="button" className="flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-white" style={{ background: 'rgba(23,18,53,0.78)', border: '1px solid rgba(126,241,255,0.5)' }} aria-expanded={peopleOpen} onClick={() => setPeopleOpen((v) => !v)}>
+            <Users size={14} />
+            {people.status === 'online' ? `${people.names.length} ${people.names.length === 1 ? 'player' : 'players'} in Hub now` : 'Connecting to the shared Hub...'}
+          </button>
+        )}
+        {peopleOpen && people.status === 'online' && (
+          <ul className="max-h-40 w-52 overflow-y-auto rounded-2xl p-2 text-xs text-white" style={{ background: 'rgba(23,18,53,0.92)', border: '1px solid rgba(255,255,255,0.28)' }}>
+            {people.names.map((n, i) => (
+              <li key={i} className="flex items-center justify-between gap-2 px-1.5 py-1">
+                <span className="truncate font-semibold">{n.name}{n.you ? ' (you)' : ''}</span>
+                <span className="mono shrink-0 opacity-70">{n.address ? shortAddr(n.address) : ''}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="absolute right-2 top-[28%] flex flex-col gap-1.5">
@@ -335,6 +416,14 @@ export default function HubView({ look, game, startInCinema, mode, onLook, onClo
         </RoundButton>
         <AudioSettings panelClass="right-12 top-0" />
       </div>
+
+      {miniMsg && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-6">
+          <span className="rounded-2xl px-4 py-2 text-center text-sm font-bold text-white" style={{ background: 'rgba(23,18,53,0.94)', border: '2px solid #ffe27a' }} role="status">
+            {miniMsg}
+          </span>
+        </div>
+      )}
 
       {(djMsg || djOn) && (
         <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-14">
@@ -368,7 +457,7 @@ export default function HubView({ look, game, startInCinema, mode, onLook, onClo
         </div>
       </div>
 
-      {watch && screenOn && <ScreenPlayer onLeave={() => engineRef.current?.exitCinema()} />}
+      {watch && screenOn && <ScreenPlayer net={net} onLeave={() => engineRef.current?.exitCinema()} />}
       {usdcShop && (
         <div className="absolute inset-0 z-30 overflow-y-auto p-2" style={{ background: 'rgba(5,8,24,0.78)' }}>
           <div className="mx-auto max-w-2xl">

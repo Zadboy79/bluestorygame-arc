@@ -12,6 +12,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "20"
+      # The Tournament contract on Arc Testnet that this server signs scores for.
+      - key: TOURNAMENT_ADDRESS
+        value: "0x505175b74f68747cb7eb6dd711c357f71b73eac0"
       # Render makes a long random value for this and keeps it secret. You never need to see or copy it.
       - key: SIGNER_SECRET
         generateValue: true

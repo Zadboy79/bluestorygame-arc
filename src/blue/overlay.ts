@@ -161,6 +161,8 @@ export interface HudData {
   /** Items from the Shop, drawn along the bottom of the screen. */
   invChips: HudChip[]
   boss: HudBoss | null
+  /** Boss Raid: who is fighting and the damage each did. */
+  raid: { players: { name: string; damage: number }[] } | null
 }
 
 export function drawHud(ctx: Ctx, h: HudData) {
@@ -208,6 +210,26 @@ export function drawHud(ctx: Ctx, h: HudData) {
   drawChips(ctx, h.chips)
   drawInventoryBar(ctx, h.invChips)
   if (h.boss) drawBossBar(ctx, h.boss)
+  if (h.raid) {
+    // Boss Raid: the players sharing this boss and the damage each has done
+    const rows = h.raid.players.slice(0, 4)
+    const top = 86
+    ctx.fillStyle = 'rgba(20,10,50,0.82)'
+    ctx.fillRect(W - 12 - 180, top, 180, 28 + rows.length * 22)
+    ctx.fillStyle = '#ff7a8a'
+    ctx.textAlign = 'left'
+    ctx.font = '800 12px "DM Sans", sans-serif'
+    ctx.fillText('BOSS RAID', W - 12 - 170, top + 14)
+    ctx.font = '600 13px "DM Sans", sans-serif'
+    rows.forEach((r, i) => {
+      ctx.fillStyle = '#ffffff'
+      ctx.textAlign = 'left'
+      ctx.fillText(`${i + 1}. ${r.name}`, W - 12 - 170, top + 36 + i * 22)
+      ctx.textAlign = 'right'
+      ctx.fillStyle = '#ffe27a'
+      ctx.fillText(String(r.damage), W - 12 - 10, top + 36 + i * 22)
+    })
+  }
 
   if (h.banner.t > 0) {
     ctx.globalAlpha = Math.min(1, h.banner.t)

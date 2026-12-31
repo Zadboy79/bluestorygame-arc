@@ -1,7 +1,7 @@
 // Blue Night Hub: a walkable neon seaside city. Layout data, solids, props and light sources.
 import type { Circle, Rect } from '../layout'
 import { NEON, renderBuilding, type BuildingSpec } from './buildings'
-import { drawBench, drawBoat, drawCampfire, drawDjBooth, drawNeonLamp, drawPalm, drawParkTree, drawSpeaker, drawStall, drawSunWheel, drawUmbrella } from './hubArt'
+import { drawArcadeCabinet, drawBench, drawBoat, drawCampfire, drawDjBooth, drawNeonLamp, drawPalm, drawParkTree, drawSpeaker, drawStall, drawSunWheel, drawUmbrella } from './hubArt'
 
 export const HUB_W = 2000
 export const HUB_H = 1200
@@ -10,6 +10,10 @@ export const START = { x: 540, y: 620 }
 export const FLOOR: Rect = { x: 650, y: 440, w: 340, h: 250 }
 /** The DJ booth in Architects Disco (its base). */
 export const DJ_SPOT = { x: 820, y: 488 }
+/** Disco Dance starts on the lower half of the dance floor. */
+export const DANCE_SPOT = { x: 820, y: 655, r: 80 }
+/** The Arcade Shooting cabinet on the boardwalk, between the Outfit Shop and the Arcade. */
+export const ARCADE_CAB = { x: 1012, y: 1036 }
 /** Where DJ Mode can be used: the dance floor and a margin around it. */
 export const DISCO_ZONE: Rect = { x: 600, y: 395, w: 440, h: 335 }
 export const PIER: Rect = { x: 130, y: 326, w: 150, h: 44 }
@@ -136,6 +140,9 @@ export function buildHubWorld(): HubWorld {
 
   // Disco: DJ booth and speakers
   props.push({ x: 820, y: 488, draw: (ctx, t) => drawDjBooth(ctx, 820, 488, t) })
+  props.push({ x: ARCADE_CAB.x, y: ARCADE_CAB.y, draw: (ctx, t) => drawArcadeCabinet(ctx, ARCADE_CAB.x, ARCADE_CAB.y, t) })
+  circles.push({ x: ARCADE_CAB.x, y: ARCADE_CAB.y - 4, r: 14 })
+  lights.push({ x: ARCADE_CAB.x, y: ARCADE_CAB.y - 40, r: 70, color: NEON.pink, flicker: 0.2 })
   rects.push({ x: 780, y: 462, w: 80, h: 26 })
   for (const sx of [672, 968]) {
     props.push({ x: sx, y: 470, draw: (ctx, t) => drawSpeaker(ctx, sx, 470, t) })

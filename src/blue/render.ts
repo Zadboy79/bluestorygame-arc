@@ -1,6 +1,6 @@
 import { VIEW_H, VIEW_W } from './layout'
 import { drawHero, drawZombie, bulletColor, shade } from './voxel'
-import { drawNameTag, drawPlayer, lookName } from './characters'
+import { drawNameTag, drawPlayer, drawTrail, lookName } from './characters'
 import { ZONE_NAMES, hasExit, zoneBackground, type Zone } from './zones'
 import { drawAtmosphere, drawExitHints, drawHeart, drawHud, drawOffscreenMarkers, drawSpawnMarkers } from './overlay'
 import { drawMinimap } from './radar'
@@ -55,6 +55,7 @@ function drawScene(e: Engine, zone: Zone) {
     y: p.y,
     draw: () => {
       if (p.invuln > 0 && Math.floor(p.invuln * 14) % 2 === 0 && p.hp > 0 && !e.transition) ctx.globalAlpha = 0.55
+      drawTrail(ctx, e.look, p.x, p.y, t)
       drawPlayer(ctx, p.x, p.y, e.look, p.aim, e.mode === 'title' ? t * 2.2 : p.step, 1, p.flash > 0)
       ctx.globalAlpha = 1
     },
@@ -177,9 +178,10 @@ function drawShots(e: Engine, ctx: Ctx) {
       ctx.fillRect(b.x - 3, b.y - 3, 6, 6)
       continue
     }
-    ctx.fillStyle = shade(bulletColor(e.look), -0.2)
+    const neon = e.look.bullets === 'neon' ? `hsl(${(e.clock * 420 + b.x * 0.6) % 360} 100% 62%)` : null
+    ctx.fillStyle = neon ?? shade(bulletColor(e.look), -0.2)
     ctx.fillRect(b.x - 4, b.y - 4, 9, 9)
-    ctx.fillStyle = bulletColor(e.look)
+    ctx.fillStyle = neon ?? bulletColor(e.look)
     ctx.fillRect(b.x - 3, b.y - 3, 6, 6)
     ctx.fillStyle = '#fff'
     ctx.fillRect(b.x - 1, b.y - 1, 2, 2)
@@ -256,6 +258,7 @@ export function renderFrame(e: Engine) {
     stick: e.stick,
     chips: e.buffChips(),
     invChips: e.inventoryChips(),
+    raid: e.raidHud(),
     boss: e.boss?.boss ? { name: e.boss.boss.name, hp: e.boss.hp, max: e.boss.boss.maxHp } : null,
   })
   drawMinimap(ctx, e)

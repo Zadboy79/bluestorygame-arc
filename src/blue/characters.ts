@@ -557,3 +557,19 @@ export function drawNameTag(ctx: Ctx, x: number, y: number, name: string) {
   ctx.textBaseline = 'middle'
   ctx.fillText(name, x, y + 0.5)
 }
+
+/** Battle Pass effect: sparkles drifting up around the feet. Purely cosmetic. */
+export function drawTrail(ctx: Ctx, look: Look, x: number, y: number, t: number) {
+  if (look.trail !== 'sparkle') return
+  const colors = ['#ffe27a', '#7ef1ff', '#ff9ee6', '#ffffff']
+  for (let k = 0; k < 8; k++) {
+    const age = (t * 0.9 + k / 8) % 1
+    const px = x + Math.sin(k * 5.3 + t) * 16
+    const py = y - 2 - age * 34
+    ctx.globalAlpha = Math.max(0, 1 - age)
+    ctx.fillStyle = colors[k % 4]
+    ctx.fillRect(px - 1, py - 3, 2, 6)
+    ctx.fillRect(px - 3, py - 1, 6, 2)
+  }
+  ctx.globalAlpha = 1
+}

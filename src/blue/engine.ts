@@ -1,3 +1,5 @@
+import { tracker } from './tournament/tracker'
+import { RaidNet } from './raidNet'
 import type { Look, ZombieKind } from './voxel'
 import {
   CX, CY, EXIT_HALF, EXIT_LEFT_X, EXIT_RIGHT_X, START, VIEW_H, VIEW_W, WALK_A, WORLD_H, WORLD_W, clampToWalk, spawnPoint, type Dir,
@@ -44,12 +46,16 @@ export interface Zombie {
   speed: number; hue: number; mode: 'player' | 'house'; house: number
   stuck: number; side: number; sideT: number
   boss?: { name: string; maxHp: number }
+  /** The shared Boss Raid boss: its HP comes from the game server. */
+  raid?: boolean
   /** Seconds until a shooter zombie or boss fires its next projectile. */
   shootT?: number
   /** True just before it fires, so the player can dodge. */
   warn?: boolean
 }
 /** A slow projectile from a shooter zombie or boss. */
+export type GameEvent = { type: 'kill' } | { type: 'wave'; info: { zone: number; wave: number; kills: number; seconds: number; scoreGained: number } }
+
 export interface EnemyShot { x: number; y: number; vx: number; vy: number; life: number; big?: boolean }
 export type DropKind = 'ammo' | 'coin' | 'safety' | 'star'
 export interface Drop { x: number; y: number; kind: DropKind; t: number }
@@ -141,6 +147,13 @@ export class Engine {
   shieldHits = 0
   private shootersLeft = 0
   private autoCd = 0
+  /** A Boss Raid in progress (weekends): the game server keeps the boss HP. */
+  raid: { net: RaidNet; z: Zombie | null; pending: number; sendT: number; leaveT: number; announced: boolean } | null = null
+  private waveKills = 0
+  private waveT0 = 0
+  private waveScore0 = 0
+  /** The game reports kills and cleared waves here: the Tournament counts them (the game server checks them). */
+  onGameEvent: ((e: GameEvent) => void) | null = null
   private stepT = 0
   private groanT = 3
 
@@ -628,7 +641,8 @@ export class Engine {
     this.bullets = this.bullets.filter((b) => b.life > 0 && b.x > 0 && b.x < WORLD_W && b.y > 0 && b.y < WORLD_H)
     this.updateEnemyShots(dt)
 
-    this.updateWaves(dt)
+    if (this.raid) this.updateRaid(dt)
+    else this.updateWaves(dt)
     this.updateZombies(dt)
     this.groanT -= dt
     if (this.groanT <= 0) {
@@ -671,6 +685,9 @@ export class Engine {
   }
 
   private startWave() {
+    this.waveKills = 0
+    this.waveT0 = this.time
+    this.waveScore0 = this.score
     this.celebrating = false
     const z = this.zoneIdx
     const w = this.wave
@@ -696,6 +713,92 @@ export class Engine {
     this.dirs = DIR_SETS[Math.min(w - 1 + z, DIR_SETS.length - 1)]
     this.banner = { title: `Wave ${w}`, sub: `${this.zone.name}: zombies from the ${this.dirs.join(', ')}`, t: 3 }
     sfx.warn()
+  }
+
+  /** Joins this weekend's Boss Raid: one giant boss, shared HP, up to four players. Normal waves stay solo. */
+  startRaid(name: string, address: string | undefined) {
+    if (this.locked) return
+    this.raid?.net.stop()
+    this.play()
+    const net = new RaidNet()
+    this.raid = { net, z: null, pending: 0, sendT: 0.4, leaveT: 0, announced: false }
+    this.inter = 1e9
+    this.toSpawn = 0
+    this.banner = { title: 'Boss Raid', sub: 'Connecting to the raid...', t: 30 }
+    net.start(name, address)
+  }
+
+  leaveRaid() {
+    if (!this.raid) return
+    this.raid.net.stop()
+    this.raid = null
+    this.zombies = []
+    this.enemyShots = []
+    this.bullets = []
+    this.resetTitle()
+    this.setMode('title')
+  }
+
+  private raidKnockedOut() {
+    const p = this.p
+    p.hp = MAX_HP
+    p.x = START.x
+    p.y = START.y
+    p.invuln = 3
+    this.enemyShots = []
+    this.banner = { title: 'Knocked out!', sub: 'Back in the fight. No Street safety lost in a raid.', t: 2.5 }
+    sfx.breach()
+  }
+
+  private updateRaid(dt: number) {
+    const r = this.raid
+    if (!r) return
+    const net = r.net
+    if (!r.z && net.status === 'in' && net.snapshot && !net.end) {
+      const pt = spawnPoint('east')
+      r.z = {
+        x: pt.x, y: pt.y, kind: 'boss', step: 0, hurt: 0, hp: net.snapshot.hp, speed: 54,
+        hue: 350, mode: 'player', house: 0, stuck: 0, side: 1, sideT: 0,
+        boss: { name: 'Raid Boss', maxHp: net.snapshot.maxHp }, shootT: 2.5, raid: true,
+      }
+      this.zombies.push(r.z)
+      this.banner = { title: 'Boss Raid', sub: 'One boss, one shared HP bar. Hit it together!', t: 3.5 }
+      this.shake = Math.max(this.shake, 8)
+      sfx.warn()
+    }
+    if (r.z && net.snapshot && !net.end) r.z.hp = Math.max(1, net.snapshot.hp - r.pending)
+    r.sendT -= dt
+    if (r.sendT <= 0) {
+      r.sendT = 0.4
+      if (r.pending > 0) {
+        net.sendDamage(r.pending)
+        r.pending = 0
+      }
+    }
+    if (net.end && !r.announced) {
+      r.announced = true
+      this.zombies = this.zombies.filter((z) => !z.raid)
+      this.enemyShots = []
+      this.banner = { title: net.end.won ? 'Boss Raid won!' : 'Boss Raid over', sub: `You dealt ${net.end.damage} damage and ranked ${net.end.rank}.`, t: 6 }
+      sfx.coin()
+      tracker.onRaidEnd()
+      r.leaveT = 7
+    } else if ((net.status === 'closed' || net.status === 'full' || net.status === 'offline') && !r.announced && net.message) {
+      r.announced = true
+      this.banner = { title: 'Boss Raid', sub: net.message, t: 5 }
+      r.leaveT = 5
+    }
+    if (r.announced) {
+      r.leaveT -= dt
+      if (r.leaveT <= 0) this.leaveRaid()
+    }
+  }
+
+  /** What the HUD shows during a raid: who is fighting and how much damage each player did. */
+  raidHud(): { players: { name: string; damage: number }[] } | null {
+    const snap = this.raid?.net.snapshot
+    if (!this.raid || !snap) return null
+    return { players: [...snap.players].sort((a, b) => b.damage - a.damage).map((q) => ({ name: q.name, damage: q.damage })) }
   }
 
   private updateWaves(dt: number) {
@@ -732,6 +835,7 @@ export class Engine {
       this.banner = { title: `Wave ${w} cleared`, sub: `Boss down! +${bonus} bonus. Go to the Hub to celebrate`, t: 3 }
       sfx.coin()
       this.onProgress([...this.cleared])
+      this.onGameEvent?.({ type: 'wave', info: { zone: this.zoneIdx, wave: w, kills: this.waveKills, seconds: Math.round(this.time - this.waveT0), scoreGained: Math.max(0, this.score - this.waveScore0) } })
       if (this.zoneIdx === this.unlocked && this.cleared[this.zoneIdx] >= UNLOCK_WAVES && this.unlocked < ZONE_COUNT - 1) {
         this.unlocked += 1
         this.banner = { title: 'New area open', sub: `Head to the ${hasExit(this.zoneIdx, 'right') ? 'right' : 'left'} to reach ${ZONE_NAMES[this.unlocked]}`, t: 3.5 }
@@ -895,7 +999,13 @@ export class Engine {
           } else b.life = 0
           // power shots hit twice as hard, and noodles give every shot a one in five chance to hit double
           const crit = this.has('damage') && Math.random() < BUFF_VALUES.critChance
-          z.hp -= (b.power ? 2 : 1) * (crit ? 2 : 1)
+          const dmg = (b.power ? 2 : 1) * (crit ? 2 : 1)
+          z.hp -= dmg
+          if (z.raid && this.raid) {
+            // the raid boss only dies when the server says so: report the damage and keep the bar above zero
+            this.raid.pending += dmg
+            z.hp = Math.max(1, z.hp)
+          }
           z.hurt = 0.1
           if (z.kind !== 'boss') {
             z.x += Math.sign(b.vx) * 3
@@ -920,6 +1030,8 @@ export class Engine {
 
   private killZombie(z: Zombie) {
     this.kills += 1
+    this.waveKills += 1
+    this.onGameEvent?.({ type: 'kill' })
     const base = z.boss ? 100 : (z.kind === 'brute' ? 30 : z.kind === 'shooter' ? 20 : z.kind === 'runner' ? 15 : 10) * (1 + this.zoneIdx * 0.5)
     const earned = this.gain(base)
     this.score += earned
@@ -991,6 +1103,7 @@ export class Engine {
 
   /** HP reached zero: the wave fails. Street safety drops by one, you go back to the start of Blue Street and keep everything you earned. */
   private waveFailed() {
+    if (this.raid) return this.raidKnockedOut()
     const p = this.p
     this.safety = Math.max(0, this.safety - 1)
     this.zombies = []

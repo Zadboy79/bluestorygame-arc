@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Lock, ArrowRight, Medal, Sparkles } from 'lucide-react'
 import { shortAddr } from '@/lib/chain'
-import { useBlueBoard } from './hooks'
+import { useBoard, useClock } from './tournament/tHooks'
 
 const CARD = 'flex flex-col rounded-3xl p-3.5 text-white sm:p-4'
 const CARD_STYLE = { background: 'linear-gradient(180deg,#12204a,#0b1431)', border: '1px solid rgba(126,241,255,0.24)' } as const
@@ -128,7 +128,8 @@ export default function HomeCards({
   saving: boolean
   onSave: () => void
 }) {
-  const { rows } = useBlueBoard()
+  const { week } = useClock()
+  const rows = useBoard(week).data?.rows ?? []
   const top = Array.from({ length: 5 }, (_, i) => rows[i] ?? null)
 
   return (
@@ -178,14 +179,14 @@ export default function HomeCards({
 
       <article className={CARD} style={CARD_STYLE}>
         <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#ffe27a]">
-          <Medal size={13} /> Leaderboard top 5
+          <Medal size={13} /> Leaderboard top 5 · Tournament
         </p>
         <ol className="mt-3 space-y-1.5">
           {top.map((r, i) => (
             <li key={i} className="flex items-center gap-3 rounded-xl px-3 py-2" style={{ background: 'rgba(255,255,255,0.06)', opacity: r ? 1 : 0.6 }}>
               <span className="w-5 text-sm font-extrabold text-[#ffe27a]">{i + 1}</span>
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{r ? shortAddr(r.address) : `Player ${i + 1}`}</span>
-              <span className="tnum text-sm font-bold">{r ? r.best : 0}</span>
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{r ? shortAddr(r.player) : `Player ${i + 1}`}</span>
+              <span className="tnum text-sm font-bold">{r ? r.score : 0}</span>
             </li>
           ))}
         </ol>

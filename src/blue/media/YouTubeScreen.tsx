@@ -11,6 +11,7 @@ interface YTPlayer {
   pauseVideo(): void
   seekTo(seconds: number, allowSeekAhead: boolean): void
   getCurrentTime(): number
+  getPlayerState(): number
   getDuration(): number
   isMuted(): boolean
   mute(): void
@@ -71,7 +72,12 @@ function BarButton({ label, onClick, children }: { label: string; onClick: () =>
  * The one Arc video (YouTube), with our own Play, Pause, seek bar, mute, Fullscreen and a Leave or Close button.
  * It only loads when it is mounted and is destroyed when it is unmounted, so nothing streams in the background.
  */
-export function YouTubeScreen({ onLeave, leaveLabel, leaveIcon, className, style }: { onLeave: () => void; leaveLabel: string; leaveIcon: ReactNode; className?: string; style?: CSSProperties }) {
+export function YouTubeScreen({ onLeave, leaveLabel, leaveIcon, className, style, startAt = 0, syncTime }: { onLeave: () => void; leaveLabel: string; leaveIcon: ReactNode; className?: string; style?: CSSProperties; startAt?: number; syncTime?: () => number | null }) {
+  const syncRef = useRef(syncTime)
+  const startRef = useRef(startAt)
+  useEffect(() => {
+    syncRef.current = syncTime
+  })
   const boxRef = useRef<HTMLDivElement>(null)
   const mountRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<YTPlayer | null>(null)
@@ -96,7 +102,7 @@ export function YouTubeScreen({ onLeave, leaveLabel, leaveIcon, className, style
           host: 'https://www.youtube-nocookie.com',
           width: '100%',
           height: '100%',
-          playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, origin: window.location.origin },
+          playerVars: { autoplay: 1, start: Math.max(0, Math.floor(startRef.current)), controls: 0, disablekb: 1, fs: 0, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, origin: window.location.origin },
           events: {
             onReady: (ev) => {
               if (st.dead) return
@@ -131,6 +137,18 @@ export function YouTubeScreen({ onLeave, leaveLabel, leaveIcon, className, style
       mount?.replaceChildren()
     }
   }, [])
+
+  // watching together: when the shared screening is more than a few seconds away from this player, jump to it
+  useEffect(() => {
+    if (!ready) return
+    const id = setInterval(() => {
+      const p = playerRef.current
+      const target = syncRef.current?.()
+      if (!p || target === null || target === undefined || p.getPlayerState() !== 1) return
+      if (Math.abs(p.getCurrentTime() - target) > 4) p.seekTo(target, true)
+    }, 4000)
+    return () => clearInterval(id)
+  }, [ready])
 
   useEffect(() => {
     if (!ready) return

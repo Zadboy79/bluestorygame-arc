@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import AudioSettings from './AudioSettings'
-import { Clapperboard, Loader2, Lock, PartyPopper, Play, RotateCcw, ShoppingBag, Sparkles, Upload, Volume2, VolumeX } from 'lucide-react'
+import { tracker } from './tournament/tracker'
+import { Skull, Clapperboard, Loader2, Lock, PartyPopper, Play, RotateCcw, ShoppingBag, Sparkles, Upload, Volume2, VolumeX } from 'lucide-react'
 import { useWalletGate } from '@/hooks/useWalletGate'
 import { usd } from '@/lib/chain'
 import { Engine, H, W, type Mode, type RunResult } from './engine'
@@ -18,6 +19,8 @@ import HomeCards from './HomeCards'
 import UsdcShop from './shop/UsdcShop'
 import { useShopInventory } from './shop/shopLib'
 import { toast } from 'sonner'
+import { lookName } from './characters'
+import { isRaidDay } from './tournament/tLib'
 import { recordBestScore } from './hub/cosmetics'
 import type { HubMode } from './hub/HubView'
 import type { Look } from './voxel'
@@ -25,7 +28,8 @@ import type { Look } from './voxel'
 // The Hub is a separate chunk: it only downloads when you open it.
 const HubView = lazy(() => import('./hub/HubView'))
 
-export default function GameView({ look, onLook, onOpenBoard, entry }: { look: Look; onLook: (look: Look) => void; onOpenBoard: () => void; entry: Entry }) {
+export default function GameView({ look, onLook, onOpenBoard, entry, raidPending = false, onRaidStarted }: { look: Look; onLook: (look: Look) => void; onOpenBoard: () => void; entry: Entry; raidPending?: boolean; onRaidStarted?: () => void }) {
+  const [raidOn, setRaidOn] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<Engine | null>(null)
   const lookRef = useRef(look)
@@ -89,6 +93,7 @@ export default function GameView({ look, onLook, onOpenBoard, entry }: { look: L
     // the "Go to Hub" prompt follows the engine's break between waves
     const poll = window.setInterval(() => {
       setCelebrate(engine.celebrating && !engine.hubOpen)
+      setRaidOn(engine.raid !== null)
       // a second way in, in case a clear was missed: waves cleared in the engine count too
       if (unlockFromProgress(addressRef.current, engine.cleared)) announceRef.current()
     }, 250)
@@ -111,6 +116,31 @@ export default function GameView({ look, onLook, onOpenBoard, entry }: { look: L
   useEffect(() => {
     if (engineRef.current) engineRef.current.onUse = markUsed
   }, [markUsed])
+  // the Tournament tab asked to join this weekend's Boss Raid
+  useEffect(() => {
+    if (!raidPending) return
+    onRaidStarted?.()
+    if (!wallet.ready) {
+      if (wallet.state === 'wrong-network') wallet.switchNetwork()
+      else wallet.openConnect()
+      return
+    }
+    if (!isRaidDay()) {
+      toast.error('Boss Raids open on Saturday and Sunday (UTC).')
+      return
+    }
+    engineRef.current?.startRaid(lookName(lookRef.current), wallet.address)
+  }, [raidPending]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // kills and cleared waves count for the daily quests, the Battle Pass and the Tournament
+  useEffect(() => {
+    const engine = engineRef.current
+    if (!engine) return
+    engine.onGameEvent = (e) => (e.type === 'kill' ? tracker.onKill() : tracker.onWave(e.info))
+    return () => {
+      engine.onGameEvent = null
+    }
+  }, [])
 
   useEffect(() => {
     addressRef.current = wallet.address
@@ -178,6 +208,7 @@ export default function GameView({ look, onLook, onOpenBoard, entry }: { look: L
     if (!requireReady()) return
     if (!hubUnlocked) return lockedHub()
     engineRef.current?.openHub()
+    tracker.onHub()
     setCelebrate(false)
     setHubCinema(cinema)
     setHub(kind)
@@ -257,7 +288,14 @@ export default function GameView({ look, onLook, onOpenBoard, entry }: { look: L
               </span>
             </div>
           )}
-          {mode === 'playing' && celebrate && hub === null && (
+          {raidOn && hub === null && (
+            <div className="pointer-events-none absolute inset-x-0 top-[13%] flex justify-center px-3">
+              <button type="button" className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold text-white shadow-lg" style={{ background: 'rgba(20,10,50,0.9)', border: '1px solid rgba(255,122,138,0.8)' }} onClick={() => engineRef.current?.leaveRaid()}>
+                <Skull size={18} /> Leave the Boss Raid
+              </button>
+            </div>
+          )}
+          {mode === 'playing' && celebrate && hub === null && !raidOn && (
             <div className="pointer-events-none absolute inset-x-0 top-[13%] flex justify-center px-3">
               <button
                 type="button"

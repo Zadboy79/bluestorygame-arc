@@ -1,6 +1,7 @@
 // Inside ARC CINEMA: a single-screen room with a big screen, voxel seats, a popcorn counter and an exit door.
 import { VIEW_H, VIEW_W, type Circle, type Rect } from '../layout'
 import { block, shade } from '../voxel'
+import { drawRemote, drawRemoteTags } from './remoteDraw'
 import { drawNameTag, lookName } from '../characters'
 import { citizenPose, drawCitizen, drawCitizenTag } from './citizenArt'
 import { bubble, drawHeroPlayer } from './hubRender'
@@ -312,6 +313,9 @@ function renderRoom(e: HubEngine) {
   for (const n of e.npcs) if (n.kind === 'viewer' && n.seat !== undefined) viewerAt.set(n.seat, n)
   const tags: { x: number; y: number; name: string }[] = []
   const items: { y: number; draw: () => void }[] = []
+  const people: { x: number; y: number; name: string }[] = []
+  const sitting = new Map<number, NonNullable<typeof e.net>['remotes'] extends Map<number, infer R> ? R : never>()
+  if (e.net) for (const r of e.net.remotes.values()) if (r.scene === 'cinema' && r.seat !== null) sitting.set(r.seat, r)
 
   SEATS.forEach((s, i) => {
     items.push({
@@ -323,6 +327,8 @@ function renderRoom(e: HubEngine) {
           // viewers lean back, watch the screen and now and then reach for popcorn
           drawCitizen(ctx, v.x, v.y, v.c, t * 1.4 + v.phase, 0.95, citizenPose(v, t))
           tags.push({ x: v.x, y: v.y - (64 * 0.95 * v.c.height + 11), name: v.c.name })
+        } else if (sitting.has(i)) {
+          drawRemote(ctx, sitting.get(i)!, s.x, s.y - 6, t, people)
         } else if (e.seat === i) {
           drawHeroPlayer(ctx, e.look, s.x, s.y - 6, 0, 0, e.emote ? { kind: e.emote.kind === 'drink' ? 'drink' : e.emote.kind === 'cheer' ? 'cheer' : e.emote.kind === 'dance' ? 'dance' : 'wave', t: e.emote.t } : undefined, t)
         }
@@ -339,6 +345,12 @@ function renderRoom(e: HubEngine) {
         tags.push({ x: clerk.x, y: clerk.y - (64 * 0.95 * clerk.c.height + 11), name: clerk.c.name })
       },
     })
+  }
+  if (e.net) {
+    for (const r of e.net.remotes.values()) {
+      if (r.scene !== 'cinema' || r.seat !== null) continue
+      items.push({ y: r.y, draw: () => drawRemote(ctx, r, r.x, r.y, t, people) })
+    }
   }
   items.push({ y: 538, draw: () => drawPopcorn(ctx, t) })
   if (e.seat === null) {
@@ -362,6 +374,7 @@ function renderRoom(e: HubEngine) {
   }
   items.sort((a, b) => a.y - b.y).forEach((i) => i.draw())
   for (const tg of tags) drawCitizenTag(ctx, tg.x, tg.y, tg.name, 1)
+  drawRemoteTags(ctx, people)
 
   // the player's own name, always visible, plus the E hint for whatever is in reach
   const seatedAt = e.seat !== null ? SEATS[e.seat] : null
